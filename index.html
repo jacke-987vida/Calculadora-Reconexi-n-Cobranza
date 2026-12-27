@@ -371,6 +371,8 @@
         const form = $('calcForm');
         const formFields = $('formFields');
         const contextNote = $('contextNote');
+        const cycleChoice = $('cycleChoice');
+        const lockNotice = $('lockNotice');
 
         const nombresMeses = [
             '', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -391,6 +393,32 @@
             $('anioReconexion').min = hoy.getFullYear() - 1;
         }
 
+        function bloquearConsulta() {
+            if (cycleChoice) cycleChoice.classList.add('locked');
+            if (lockNotice) lockNotice.classList.add('show');
+            document.querySelectorAll('input[name="cicloOblig"]').forEach(function(r) {
+                r.disabled = true;
+            });
+            formFields.classList.remove('enabled');
+        }
+
+        function resetearTodo() {
+            document.querySelectorAll('input[name="cicloOblig"]').forEach(function(r) {
+                r.checked = false;
+                r.disabled = false;
+            });
+            $('plan').value = '';
+            $('facturaVencida').value = '';
+            setDefaultDates();
+            if (cycleChoice) cycleChoice.classList.remove('locked');
+            if (lockNotice) lockNotice.classList.remove('show');
+            formFields.classList.remove('enabled');
+            contextNote.classList.remove('show');
+            resultContainer.hidden = true;
+            resultContainer.innerHTML = '';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
         function validarRangoCiclo(ciclo, dia, mes, anio) {
             const maxDias = diasEnMes(mes, anio);
             if (ciclo === '01') {
@@ -398,7 +426,7 @@
                 if (dia < 6 || dia > limiteSuperior) {
                     return {
                         valido: false,
-                        detalle: `Para un <strong>Cliente del 01</strong> (corte día 05), el cálculo de reconexión aplica únicamente entre el <strong>día 06 y el día ${limiteSuperior}</strong>.`
+                        detalle: 'Para un <strong>Cliente del 01</strong> (corte día 05), el cálculo de reconexión aplica únicamente entre el <strong>día 06 y el día ' + limiteSuperior + '</strong>.'
                     };
                 }
                 return { valido: true };
@@ -406,10 +434,53 @@
                 if (dia >= 15 && dia <= 19) {
                     return {
                         valido: false,
-                        detalle: `Para un <strong>Cliente del 15</strong> (corte día 19), el cálculo de reconexión aplica únicamente entre el <strong>día 20 y el 14 del mes siguiente</strong>.`
+                        detalle: 'Para un <strong>Cliente del 15</strong> (corte día 19), el cálculo de reconexión aplica únicamente entre el <strong>día 20 y el 14 del mes siguiente</strong>.'
                     };
                 }
                 return { valido: true };
+            }
+        }
+
+        function calcularCiclo(ciclo, plan, diaReconexion, mes, anio) {
+            const rate = plan / 30;
+            const previos = 5;
+            let nuevos = 0;
+
+            if (ciclo === '01') {
+                const finMes = Math.min(30, diasEnMes(mes, anio));
+                nuevos = (finMes - diaReconexion) + 1;
+            } else {
+                if (diaReconexion >= 20) {
+                    const diasMesActual = diasEnMes(mes, anio);
+                    const hastaFinMes = (diasMesActual - diaReconexion) + 1;
+                    nuevos = hastaFinMes + 14;
+                } else {
+                    nuevos = (14 - diaReconexion) + 1;
+                }
+            }
+
+            const totalDiasActivos = previos + nuevos;
+            const montoPrevios = previos * rate;
+            const montoNuevos = nuevos * rate;
+            const total = totalDiasActivos * rate;
+            const suspendidos = Math.max(0, 30 - totalDiasActivos);
+            const descuentoSuspendidos = suspendidos * rate;
+
+            return {
+                rate: rate, previos: previos, nuevos: nuevos, totalDiasActivos: totalDiasActivos,
+                montoPrevios: montoPrevios, montoNuevos: montoNuevos, total: total,
+                suspendidos: suspendidos, descuentoSuspendidos: descuentoSuspendidos
+            };
+        }
+
+        function getResetButtonHtml() {
+            return '<button type="button" class="btn-secondary" id="btnLimpiar">Limpiar y realizar nueva consulta</button>';
+        }
+
+        function attachResetListener() {
+            const btnLimpiar = $('btnLimpiar');
+            if (btnLimpiar) {
+                btnLimpiar.addEventListener('click', resetearTodo);
             }
         }
 
@@ -447,13 +518,6 @@
 
         function getResetButtonHtml() {
             return `<button type="button" class="btn-secondary" id="btnLimpiar">Limpiar y realizar nueva consulta</button>`;
-        }
-
-        function attachResetListener() {
-            const btnLimpiar = $('btnLimpiar');
-            if (btnLimpiar) {
-                btnLimpiar.addEventListener('click', resetearTodo);
-            }
         }
 
         function bloquearConsulta() {
@@ -496,6 +560,7 @@
             resultContainer.innerHTML = html;
             resultContainer.hidden = false;
             attachResetListener();
+            bloquearConsulta();
         }
 
         function renderFueraDeRango(detalle) {
@@ -510,6 +575,7 @@
             resultContainer.innerHTML = html;
             resultContainer.hidden = false;
             attachResetListener();
+            bloquearConsulta();
         }
 
         function renderRemision(ciclo, plan, dia, mes, anio, facturaVencida) {
@@ -548,6 +614,7 @@
             }
 
             attachResetListener();
+            bloquearConsulta();
         }
 
         function handleCicloChange() {
