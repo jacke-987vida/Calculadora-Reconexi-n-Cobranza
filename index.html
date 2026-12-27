@@ -117,6 +117,25 @@
             display: none;
         }
         .context-block.show { display: block; }
+        .cycle-choice.locked {
+            opacity: 0.65;
+        }
+        .cycle-choice.locked .cycle-options {
+            pointer-events: none;
+        }
+        .lock-notice {
+            margin-top: 12px;
+            background: #f1f5f9;
+            border-left: 4px solid #64748b;
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.88rem;
+            color: #334155;
+            display: none;
+        }
+        .lock-notice.show {
+            display: block;
+        }
         .form-fields {
             display: flex;
             flex-direction: column;
@@ -271,7 +290,7 @@
         <span><strong>Guía de orientación al cliente.</strong> Este cálculo es una estimación previa; por favor, confirme el monto definitivo con Administración antes de procesar el ajuste.</span>
     </div>
 
-    <fieldset class="cycle-choice">
+    <fieldset class="cycle-choice">id="cycleChoice"
         <legend>1. Verifique en CZWisp: ¿Cuál es la fecha de pago del cliente?</legend>
         <div class="cycle-options">
             <div class="cycle-option">
@@ -290,6 +309,9 @@
             </div>
         </div>
         <div id="contextNote" class="context-block">
+        <div id="lockNotice" class="lock-notice">
+            🔒 Consulta finalizada. Haz clic en <strong>"Limpiar y realizar nueva consulta"</strong> para hacer otro cálculo.
+        </div>
             📌 Incluye 05 días fijos del periodo anterior.
         </div>
     </fieldset>
@@ -434,11 +456,19 @@
             }
         }
 
+        function bloquearConsulta() {
+            $('cycleChoice').classList.add('locked');
+            $('lockNotice').classList.add('show');
+            formFields.classList.remove('enabled');
+        }
+
         function resetearTodo() {
             document.querySelectorAll('input[name="cicloOblig"]').forEach(r => r.checked = false);
             $('plan').value = '';
             $('facturaVencida').value = '';
             setDefaultDates();
+            $('cycleChoice').classList.remove('locked');
+            $('lockNotice').classList.remove('show');
             formFields.classList.remove('enabled');
             contextNote.classList.remove('show');
             resultContainer.hidden = true;
